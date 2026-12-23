@@ -670,6 +670,19 @@ class PrintCache(object):
     def __init__(self, space):
         self.w_print = space.getattr(space.builtin, space.newtext("print"))
 
+def _is_builtin_sequence(w_type):
+    from pypy.objspace.std.typeobject import W_TypeObject
+    return isinstance(w_type, W_TypeObject) and w_type.flag_sequence_bug_compat
+
+@specialize.arg(3)
+def _inherits_sequence_binop(space, w_type, w_left_src, right):
+    # True if neither the left nor the right method is overridden in a
+    # subclass of the builtin sequence type
+    if not _is_builtin_sequence(w_left_src):
+        return False
+    w_src, _ = space.lookup_in_type_where(w_type, right)
+    return w_src is None or _is_builtin_sequence(w_src)
+
 # specialize on the special method names to use the lookup_in_type_where fast
 # paths
 @specialize.arg(3, 4)
@@ -692,8 +705,9 @@ def _call_binop_impl(space, w_obj1, w_obj2, left, right, seq_bug_compat):
             # see objspace/std/test/test_unicodeobject.*concat_overrides
             # and objspace/test/test_descrobject.*rmul_overrides.
             # For cases like "unicode + string subclass".
-            if ((seq_bug_compat and w_typ1.flag_sequence_bug_compat
-                                and not w_typ2.flag_sequence_bug_compat)
+            if ((seq_bug_compat and not w_typ2.flag_sequence_bug_compat
+                                and _inherits_sequence_binop(
+                                    space, w_typ1, w_left_src, right))
                     # the non-bug-compat part is the following check:
                     or space.issubtype_w(w_typ2, w_typ1)):
                 if (not space.abstract_issubclass_w(w_left_src, w_right_src) and

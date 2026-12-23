@@ -899,6 +899,47 @@ def test_sequence_radd_overrides():
     x += A2([3])
     assert x == 42
 
+def test_sequence_subclass_radd_overrides():
+    class Plain(str):
+        pass
+    class Reflected(str):
+        def __radd__(self, other):
+            return 'radd'
+    class NotImpl(str):
+        def __radd__(self, other):
+            return NotImplemented
+    class PlainList(list):
+        pass
+    class ReflectedList(list):
+        def __radd__(self, other):
+            return 'radd'
+    assert Plain('a') + Reflected('b') == 'radd'
+    assert Plain('a') + NotImpl('b') == 'ab'
+    assert Plain('a') + Plain('b') == 'ab'
+    assert PlainList([1]) + ReflectedList([2]) == 'radd'
+
+def test_sequence_subclass_rmul_overrides():
+    class PlainTuple(tuple):
+        pass
+    class Reflected(int):
+        def __rmul__(self, other):
+            return 'rmul'
+    assert PlainTuple((1,)) * Reflected(2) == 'rmul'
+    assert PlainTuple((1,)) * 2 == (1, 1)
+
+def test_sequence_subclass_own_method_comes_first():
+    class OwnAdd(str):
+        def __add__(self, other):
+            return 'add'
+    class OwnRadd(str):
+        def __radd__(self, other):
+            return 'own radd'
+    class Reflected(str):
+        def __radd__(self, other):
+            return 'radd'
+    assert OwnAdd('a') + Reflected('b') == 'add'
+    assert OwnRadd('a') + Reflected('b') == 'ab'
+
 def test_data_descriptor_without_delete():
     class D(object):
         def __set__(self, x, y):
